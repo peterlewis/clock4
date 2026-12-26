@@ -153,7 +153,7 @@ void setPrecision(void){
 #define justExited(x) ((oldMode==x) && (displayMode != x))
 void nextMode(_Bool reverse){
 
-  uint8_t oldMode = displayMode;
+  uint8_t oldMode = displayMode, left = NUM_DISPLAY_MODES;   // with no mode on (a factory reset, until config.txt is read again) the search ends where it began
 
   if (requestMode!=255){
     if (!config.modes_enabled[requestMode]) {
@@ -165,11 +165,11 @@ void nextMode(_Bool reverse){
   } else if (reverse) {
     do {
       if (--displayMode >= NUM_DISPLAY_MODES) displayMode=NUM_DISPLAY_MODES-1;
-    } while (!config.modes_enabled[displayMode]);
+    } while (!config.modes_enabled[displayMode] && --left);
   } else {
     do {
       if (++displayMode >=NUM_DISPLAY_MODES) displayMode=0;
-    } while (!config.modes_enabled[displayMode]);
+    } while (!config.modes_enabled[displayMode] && --left);
   }
 
   if (justExited(MODE_VBAT)) vbat = 0.0;
