@@ -537,7 +537,7 @@ static SMALL_CODE void ee2_scan(_Bool unpack);
 // QSPI-backing commit precondition. (1) Defer while host MSC I/O is in flight or just settled — the
 // bus is busy and the FAT may be mid-mutation. (2) If the host has written ANYTHING since the mapping
 // was last validated (settings_map_gen advanced), re-resolve /SETTINGS.BIN before trusting the cached
-// physical base: the file may have moved (rebase + rescan, never unpack — RAM is newer), shrunk, or
+// physical base: the file may have moved or changed (rebase + rescan, never unpack — RAM is newer), shrunk, or
 // vanished (drop to RAM-only). This is what makes a stale-mapping write — the one failure the design
 // review found that could hit fwt.bin or the FAT itself — impossible: no commit ever runs against a
 // base the host could have invalidated.
@@ -547,7 +547,6 @@ static SMALL_CODE _Bool settings_mapping_ok(void){
   uint32_t snap = settings_map_gen;
   if (snap == settings_map_seen) return 1;
   if (delayedReadConfigFile) return 0;                   // remount+config re-read pending: after it
-  uint32_t old_a = ee_page_a;
   fatfs_busy = 1;
   _Bool ok = settings_resolve();
   fatfs_busy = 0;
@@ -556,11 +555,11 @@ static SMALL_CODE _Bool settings_mapping_ok(void){
     return 0;
   }
   if (settings_map_gen != snap) return 0;                // host wrote DURING the resolve: retry
-  if (ee_page_a != old_a){                               // file moved: rebase both stores + rescan
-    ee2_page_a = ee_page_a + 2u*EE_QSPI_PGSZ; ee2_page_b = ee_page_a + 3u*EE_QSPI_PGSZ;
-    ee_scan(0); ee2_scan(0);
-    if (!ee_avail) return 0;                             // a read failed during the rescan: RAM-only now
-  }
+  // The file may have moved, or hold other records in the same place (a copy that was put back). Look for the
+  // newest one again: a record that is written now has to be newer, or the next power-on takes the other.
+  ee2_page_a = ee_page_a + 2u*EE_QSPI_PGSZ; ee2_page_b = ee_page_a + 3u*EE_QSPI_PGSZ;
+  ee_scan(0); ee2_scan(0);
+  if (!ee_avail) return 0;                               // a read failed during the scan: RAM-only now
   settings_map_seen = snap;
   return 1;
 }
