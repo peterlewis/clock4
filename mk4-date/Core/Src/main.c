@@ -260,9 +260,9 @@ const uint8_t lut_7seg_inv[] = {
 #define CMD_SET_FREQUENCY_B2   0xA1
 #define CMD_SET_FREQUENCY_B3   0xA2
 
-// 32e6/5/50 = 128000 Hz
-// on -O0, ARR_MIN 66 => 95522.388Hz
-#define ARR_MIN                49
+// 32e6/5/100 = 64000 Hz: the scan interrupt takes 60 of the 100 cycles then. The rest is for the bytes of the time board,
+// which may ask for up to 100000.
+#define ARR_MIN                99
 #define ARR_MAX                6399
 // 32e6/5/6400 = 1000Hz
 
@@ -272,7 +272,6 @@ uint8_t status = 0;
 
 uint16_t buffer_a[5] ={0};
 uint16_t buffer_b[5] ={0};
-uint8_t buffer_idx=0;
 
 #define MAX_TEXT_LEN 32
 uint8_t text[MAX_TEXT_LEN] ={0};
@@ -301,7 +300,7 @@ const uint16_t cathodes_b[5]={
 // The shared LED rail makes digits with FEWER lit segments glow brighter (per-digit return-path
 // drop). The time board computes the compensation and forwards a 9-entry duty table over the
 // UART (CMD_SET_SEG_BALANCE + 9 data bytes: lit cycles of 16 for a digit with 0..8 lit segments);
-// this board just applies it: the scan ISR runs a D-cycle dither where each digit is lit in its
+// this board just applies it: the scan runs a D-cycle dither where each digit is lit in its
 // table share of cycles. D adapts to the commanded scan rate so the dither never strobes
 // (>= ~200 Hz), and the identity table (all 16, the default) is bit-identical to stock.
 // Segment bits per port (cathode selects and all else pass through unmasked, verbatim):
@@ -312,9 +311,18 @@ const uint16_t cathodes_b[5]={
 uint8_t segbal_table[9] = {16,16,16,16,16,16,16,16,16};
 uint8_t segbal_stage[9];                 // RX staging — committed atomically on the 9th byte
 uint8_t segbal_stage_idx = 0;
-uint8_t segbal_duty_a[5] = {16,16,16,16,16};   // lit cycles (of 16) per column, per port
-uint8_t segbal_duty_b[5] = {16,16,16,16,16};
-uint8_t segbal_cycle = 0;                // advances once per 5-column sweep, wraps at the depth
+
+// The words of the scan: 16 sweeps of 5 columns, for port A and port B, the first pair at the end. The interrupt takes
+// one pair after another from the table that is shown, while the main loop builds the other one. The whole balance is
+// worked out there: at 20 kHz there are 320 cycles from one interrupt to the next, and the main loop needs its share of
+// them for the bytes of the time board.
+#define SCAN_LAST (16*5 - 1)
+static uint16_t scan_table[2][SCAN_LAST + 1][2];
+static struct {
+  uint16_t (* volatile shown)[2];
+  uint32_t at;                           // the interrupt's own: where it is in the table
+} scan = { scan_table[0], SCAN_LAST };
+static uint8_t scan_left = 0;            // digits of the other table that are still to build
 
 // rank(c) for D=16 (bit-reversed c); for D=8/4 shift right by 1/2. A digit is lit on the cycles
 // whose rank falls in ITS OWN window of size s: (rank + phase) mod D < s, phase fixed per digit
@@ -338,24 +346,43 @@ static uint8_t segbal_pop(uint16_t v){
   while (v) { n += v & 1u; v >>= 1; }
   return n;
 }
-// Recompute the per-column duties from the CURRENT buffer words. Called wherever the buffers
-// change (latch, direct writes, wipe) — cheap, and the ISR itself never does the counting.
-static void segbalRecompute(void){
-  for (uint8_t i = 0; i < 5; i++) {
-    uint8_t na = segbal_pop(buffer_a[i] & SEGBAL_MASK_A);
-    uint8_t nb = segbal_pop(buffer_b[i] & SEGBAL_MASK_B);
-    segbal_duty_a[i] = segbal_table[na > 8 ? 8 : na];
-    segbal_duty_b[i] = segbal_table[nb > 8 ? 8 : nb];
-  }
-}
 // Dither depth for the commanded scan rate (TIM2 clock 6.4 MHz; setFrequency retunes ARR from
 // 1..100 kHz): deepest of {16,8,4} keeping the dither >= ~200 Hz, else 1 = balancing off.
 static uint8_t segbal_depth(void){
-  uint32_t step = 6400000u / ((uint32_t)TIM2->ARR + 1u);
-  if (step >= 16000u) return 16u;
-  if (step >=  8000u) return 8u;
-  if (step >=  4000u) return 4u;
+  uint32_t arr = TIM2->ARR;
+  if (arr < 6400000u / 16000u) return 16u;
+  if (arr < 6400000u /  8000u) return 8u;
+  if (arr < 6400000u /  4000u) return 4u;
   return 1u;
+}
+
+// One digit of the table that is not shown, for all 16 sweeps: the column of buffer_a (even) or buffer_b (odd).
+// The cathode-select bits are in every word.
+static void scanBuildDigit(uint8_t digit){
+  uint8_t  col  = digit >> 1, port = digit & 1u;
+  uint16_t word = port ? buffer_b[col] : buffer_a[col];
+  uint16_t mask = port ? SEGBAL_MASK_B : SEGBAL_MASK_A;
+  uint8_t  ph   = port ? SEGBAL_PH_B[col] : SEGBAL_PH_A[col];
+  uint8_t  n    = segbal_pop(word & mask);
+  uint8_t  duty = segbal_table[n > 8 ? 8 : n];
+  uint8_t  D    = segbal_depth();
+  uint8_t  sh   = (D == 16u) ? 0 : (D == 8u) ? 1 : 2;
+  // duty on the 0..16 scale -> lit cycles of D (D=16 exact; lit digits keep >= 1 cycle)
+  uint8_t  s    = (uint8_t)(((uint16_t)duty * D + 8u) >> 4);
+  if (duty && !s) s = 1;
+  uint16_t (*out)[2] = scan_table[scan.shown == scan_table[0]] + SCAN_LAST - col;
+  for (uint8_t c = 0; c < 16; c++, out -= 5) {
+    uint8_t r = (uint8_t)((SEGBAL_REV16[c & (D - 1u)] >> sh) + ph) & (D - 1u);
+    (*out)[port] = (r < s) ? word : (uint16_t)(word & ~mask);
+  }
+}
+static inline void scanShow(void){
+  scan.shown = scan_table[scan.shown == scan_table[0]];
+}
+// Called wherever the buffers, the balance or the rate change. The main loop builds the table a digit at a time while it
+// waits for a byte, and shows it when it is whole.
+static inline void scanChanged(void){
+  scan_left = 10;
 }
 
 uint8_t inverted=0;
@@ -440,7 +467,6 @@ void setDigitPre(uint8_t digit, uint8_t val){
 }
 void setDigitDirect(uint8_t digit, uint8_t val){
   if (val<32 || val>127) val=32;
-  // (duties refreshed at the end — this writes the live buffers directly)
 
   if (inverted == 1) {
     if (digit>=5) {
@@ -455,37 +481,24 @@ void setDigitDirect(uint8_t digit, uint8_t val){
       buffer_b[digit] = (lut_7seg[val-32]<<4) | cathodes_b[digit];
     }
   }
-  segbalRecompute();
+  scanChanged();
 }
 
 // Main display matrix routine. seg-balance: each digit is lit in duty/16 of the dither cycles —
 // rescaled to the depth D for this scan rate — with its cathode-select bits present in EVERY
 // cycle. The identity table gives duty 16 = always lit = bit-identical to the stock scan.
+// The words are ready in the table (scanBuildDigit): this has to be short. The update is its only interrupt, and the
+// flag goes first, so that it is down when this returns.
 void TIM2_IRQHandler(void)
 {
-  if (TIM2->SR & TIM_SR_UIF){
+  TIM2->SR = 0;
 
-    uint16_t wa = buffer_a[buffer_idx];
-    uint16_t wb = buffer_b[buffer_idx];
-    uint8_t  D  = segbal_depth();
-    // duty on the 0..16 scale -> lit cycles of D (D=16 exact; lit digits keep >= 1 cycle)
-    uint8_t sa = (uint8_t)(((uint16_t)segbal_duty_a[buffer_idx] * D + 8u) >> 4);
-    uint8_t sb = (uint8_t)(((uint16_t)segbal_duty_b[buffer_idx] * D + 8u) >> 4);
-    if (segbal_duty_a[buffer_idx] && !sa) sa = 1;
-    if (segbal_duty_b[buffer_idx] && !sb) sb = 1;
-    uint8_t r = (uint8_t)(SEGBAL_REV16[segbal_cycle % D] >> ((D == 16u) ? 0 : (D == 8u) ? 1 : 2));
-    if (((uint8_t)(r + SEGBAL_PH_A[buffer_idx]) & (D - 1u)) >= sa) wa &= (uint16_t)~SEGBAL_MASK_A;
-    if (((uint8_t)(r + SEGBAL_PH_B[buffer_idx]) & (D - 1u)) >= sb) wb &= (uint16_t)~SEGBAL_MASK_B;
+  uint32_t at = scan.at;
+  const uint16_t *pair = scan.shown[at];
+  scan.at = at ? at - 1 : SCAN_LAST;
 
-    GPIOA->ODR = wa;
-    GPIOB->ODR = wb;
-
-    buffer_idx ++;
-    if (buffer_idx>=5) { buffer_idx=0; segbal_cycle = (uint8_t)((segbal_cycle + 1) & 15); }
-
-    TIM2->SR = ~TIM_DIER_UIE;
-    return;
-  }
+  GPIOA->ODR = pair[0];
+  GPIOB->ODR = pair[1];
 }
 
 void TIM21_IRQHandler(void){
@@ -572,6 +585,7 @@ static inline void setFrequency(void){
   if (arr > ARR_MAX) arr = ARR_MAX;
   if (arr < ARR_MIN) arr = ARR_MIN;
   TIM2->ARR= arr;
+  scanChanged();      // the depth of the balance goes with the rate
 }
 
 static inline void latchDisplay(void){
@@ -608,10 +622,13 @@ static inline void latchDisplay(void){
     }
   }
 }
-// NOTE: every path that changes buffer_a/buffer_b refreshes the balance duties — the DP OR above
-// included, which is why the recompute lives in the callers right after latchDisplay()/writes.
 static inline uint8_t waitForByte(void){
-  while( !( USART2->ISR & USART_ISR_RXNE ) ) {};
+  while( !( USART2->ISR & USART_ISR_RXNE ) ) {
+    if (scan_left) {
+      scanBuildDigit(--scan_left);
+      if (!scan_left) scanShow();
+    }
+  };
   return USART2->RDR;
 }
 
@@ -623,13 +640,24 @@ void transmitBlocking(uint8_t * c, size_t n){
 }
 
 static inline void waitForLatch(void){
+  // The table for the new row is built now, and the latch only switches to it. A latch that comes before that is a byte
+  // like any other: it is waited for if it has begun, and the main loop builds the rest and shows it.
+  latchDisplay();
+  scanChanged();
+  do scanBuildDigit(--scan_left); while (scan_left && !(USART2->ISR & USART_ISR_RXNE));
+  while ((USART2->ISR & (USART_ISR_RXNE | USART_ISR_BUSY)) == USART_ISR_BUSY) {}
+  if (USART2->ISR & USART_ISR_RXNE) {
+    (void)USART2->RDR;
+    if (!scan_left) scanShow();
+    return;
+  }
+
   LL_USART_DisableDirectionRx(USART2);
   LL_GPIO_SetPinMode( GPIOA, LL_GPIO_PIN_3, LL_GPIO_MODE_INPUT );
 
   while (GPIOA->IDR & LL_GPIO_PIN_3) {}
 
-  latchDisplay();
-  segbalRecompute();
+  scanShow();
 
   // The latch byte is 0xFE with even parity, so as soon as the line returns high we can re-enable uart
   while (!(GPIOA->IDR & LL_GPIO_PIN_3)) {}
@@ -663,7 +691,7 @@ static inline void parseByte(uint8_t x){
         break;
       case CMD_RELOAD_TEXT:
         latchDisplay();
-  segbalRecompute();
+        scanChanged();
         break;
       case CMD_SET_SEG_BALANCE:
         segbal_stage_idx = 0;
@@ -727,7 +755,7 @@ static inline void parseByte(uint8_t x){
     if (segbal_stage_idx < 9) segbal_stage[segbal_stage_idx++] = (x > 16) ? 16 : x;
     if (segbal_stage_idx == 9) {
       for (uint8_t i = 0; i < 9; i++) segbal_table[i] = segbal_stage[i];
-      segbalRecompute();
+      scanChanged();
       status = 0;
     }
     return;
