@@ -630,8 +630,9 @@ fixed error, usually larger than anything temperature does. The clock measures t
 while locked, by counting core clock cycles between PPS pulses, and with `freq_hold = on` it steers
 that offset out as soon as GPS is lost. Only the rate changes; the displayed time does not jump.
 
-The estimate is the median of the last five 16-second blocks, about 80 seconds of lock, and needs at
-least 48 seconds before it is used. The seconds just before a loss, when a failing fix may already be
+The estimate is the median of the last five 16-second blocks, about 80 seconds of lock, and needs
+three of them before it is used: 59 seconds of lock, with the 11 that are skipped while the receiver
+settles. The seconds just before a loss, when a failing fix may already be
 disturbing the PPS, are left out. It works alone or together with `tc_apply`: the two corrections
 add, and `tc_engage_s` and `tc_max_ppm` apply to the total. `tc_dump` prints the measured offset.
 

@@ -35,7 +35,8 @@ volatile _Bool freq_hold = 0;
 // governor carries the 1/16 remainder from second to second and adds a tick when it overflows.
 #define FH_BLOCK_S  16u               // seconds per block
 #define FH_BLOCKS   5u                // completed blocks kept
-#define FH_MIN      3u                // completed blocks needed before there is an estimate (48 s of lock)
+#define FH_MIN      3u                // completed blocks needed before there is an estimate: 48 s of samples, 59 s of lock
+                                      // (the first edge only anchors the count, and the ten after it are skipped)
 #define FH_FP       16                // steering fixed point: 1/16 tick per second (== FH_BLOCK_S)
 static int32_t  fh_ring[FH_BLOCKS];   // completed block sums; a sum is that block's mean in 1/16 tick/s
 static uint8_t  fh_count = 0, fh_head = 0;

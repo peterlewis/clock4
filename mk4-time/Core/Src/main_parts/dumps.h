@@ -80,7 +80,7 @@ static SMALL_CODE void tc_dump_step(void){
     if (idx == 10) {                          // freq_hold: the measured oscillator offset (a comment line: nothing to paste)
       int32_t e_fp = 0;
       if (!freq_hold)                 n = snprintf(dline, sizeof dline, "# freq_hold: off\r\n");
-      else if (!fh_estimate(&e_fp))   n = snprintf(dline, sizeof dline, "# freq_hold: ---- (needs 48 s of GPS lock)\r\n");
+      else if (!fh_estimate(&e_fp))   n = snprintf(dline, sizeof dline, "# freq_hold: ---- (needs 59 s of GPS lock)\r\n");
       else {                                  // ppm to 4 places, in integers (no float printf here)
         int32_t fp1 = tc_tpp() * FH_FP;       // 1/16 ticks per ppm
         long q = fp1 > 0 ? ((long)(e_fp < 0 ? -e_fp : e_fp) * 10000L + fp1 / 2) / fp1 : 0;
