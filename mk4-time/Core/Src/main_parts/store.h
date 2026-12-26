@@ -324,6 +324,17 @@ static SMALL_CODE _Bool ee_page_blank(uint32_t base){
   for (uint32_t o = 0; o < EE_QSPI_PGSZ; o += 4) if (ee_rd32(base + o) != 0xFFFFFFFFu) return 0;
   return 1;
 }
+// The first slot from `slot` on that can be written. A record goes in 8 bytes at a time, so a power cut in the first
+// ones can leave the magic word blank and a bit behind it cleared: every byte of a free slot is 0xFF.
+static SMALL_CODE uint16_t ee_free_slot(uint32_t page, uint16_t slot){
+  for (; slot < EE_SLOTS; slot++){
+    uint8_t rec[EE_REC_SZ], i = 0;
+    ee_rd(page + (uint32_t)slot*EE_REC_SZ, rec, EE_REC_SZ);
+    while (i < EE_REC_SZ && rec[i] == 0xFF) i++;
+    if (i == EE_REC_SZ) break;
+  }
+  return slot;
+}
 // ---- A sector rewritten safely (for config_write.h) ---------------------------------------------
 // NOR flash rewrites a sector by erasing it first, and for about 60 ms there is nothing there. A power
 // cut in that gap would lose 4 KB of config.txt, or of the directory that lists every file. So the
@@ -364,7 +375,7 @@ static SMALL_CODE _Bool ee_j_step(void){
     case J_PROG_IMG:  ee_prog(jx.img + jx.i, jx.buf + jx.i, 512); if ((jx.i += 512) >= EE_QSPI_PGSZ) jx.st = J_RECORD; break;
     case J_RECORD: {
       if (!ee_same(jx.img, jx.buf)) { jx.st = (++jx.tries < 3) ? J_ERASE_IMG : J_IDLE; break; }   // only a verified image is committed
-      while (ee_next < EE_SLOTS && ee_rd32(ee_active + (uint32_t)ee_next*EE_REC_SZ) != 0xFFFFFFFFu) ee_next++;
+      ee_next = ee_free_slot(ee_active, ee_next);
       if (ee_next >= EE_SLOTS || ee_fault_check()) { jx.st = J_IDLE; break; }
       uint8_t r[EE_REC_SZ]; memset(r, 0, sizeof r);
       uint32_t mg = EE_JMAGIC, sum = ee_sum32_upd(0, jx.buf, EE_QSPI_PGSZ);
@@ -474,7 +485,7 @@ static SMALL_CODE void ee_scan(_Bool unpack){
   // NOR skip-to-blank: never leave the cursor on a non-blank slot (a torn write there would AND-merge
   // into unpredictable bytes). Cursor may land == EE_SLOTS -> the next commit rolls over onto an
   // erased page.
-  while (ee_next < EE_SLOTS && ee_rd32(ee_active + (uint32_t)ee_next*EE_REC_SZ) != 0xFFFFFFFFu) ee_next++;
+  ee_next = ee_free_slot(ee_active, ee_next);
   ee_fault_check();
 }
 // Boot: derive the base, scan both pages, unpack the highest-generation CRC-valid record into ovr.
@@ -589,7 +600,7 @@ static SMALL_CODE _Bool ee_commit(void){
   fatfs_busy = 1;          // eject-triggered reset must defer across the WHOLE multi-op commit
   if (!ee_sentinel(EE_MAGIC, ee_page_a, ee_page_b, &ee_active, &ee_next)){ fatfs_busy = 0; return 0; }
   // Never program a non-blank slot (NOR AND-merges): skip past strays.
-  while (ee_next < EE_SLOTS && ee_rd32(ee_active + (uint32_t)ee_next*EE_REC_SZ) != 0xFFFFFFFFu) ee_next++;
+  ee_next = ee_free_slot(ee_active, ee_next);
   if (ee_fault_check()){ fatfs_busy = 0; return 0; }   // "every slot is used" from failed reads must not erase the other page
   if (ee_next + 2u > EE_SLOTS){                         // room for the pair: the two records never straddle pages
     uint32_t other = (ee_active==ee_page_a)? ee_page_b : ee_page_a;
@@ -719,7 +730,7 @@ static SMALL_CODE void ee2_scan(_Bool unpack){
       ee2_active=ee2_page_a; ee2_next=0;
     }
   }
-  while (ee2_next < EE_SLOTS && ee_rd32(ee2_active + (uint32_t)ee2_next*EE_REC_SZ) != 0xFFFFFFFFu) ee2_next++;
+  ee2_next = ee_free_slot(ee2_active, ee2_next);
   ee_fault_check();
 }
 SMALL_CODE void ee2_load(void){
@@ -737,7 +748,7 @@ static SMALL_CODE _Bool ee2_commit(_Bool with_live){
   uint8_t rec[EE_REC_SZ];
   fatfs_busy = 1;
   if (!ee_sentinel(EE2_MAGIC, ee2_page_a, ee2_page_b, &ee2_active, &ee2_next)){ fatfs_busy = 0; return 0; }
-  while (ee2_next < EE_SLOTS && ee_rd32(ee2_active + (uint32_t)ee2_next*EE_REC_SZ) != 0xFFFFFFFFu) ee2_next++;
+  ee2_next = ee_free_slot(ee2_active, ee2_next);
   if (ee_fault_check()){ fatfs_busy = 0; return 0; }
   if (ee2_next >= EE_SLOTS){
     uint32_t other = (ee2_active==ee2_page_a)? ee2_page_b : ee2_page_a;
