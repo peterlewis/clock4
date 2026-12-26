@@ -21,7 +21,7 @@ void decodeRMC(void){
     sum ^= *c;
     if (*c==',') *c=0;
     c++;
-    if(c==end) return; //checksum not found
+    if(c==end || *c=='\n') return; //checksum not found (behind the line end is the rest of an older sentence)
   }
 
   sprintf((char*)nmea, "%02X", sum);
