@@ -185,7 +185,7 @@ void PPS_Init(void){
 // Format + send one $PMTXTS sentence from the values captured at the last PPS edge.
 // Runs in the main loop (snprintf is fine here, never in the ISR). Clears pps_record_pending
 // on a successful send and for any undeliverable record (no host, formatting failure) — a
-// fresh record arrives on the next edge, so only USBD_BUSY is worth retrying.
+// fresh record arrives on the next edge, so only USBD_BUSY is worth retrying, for half a second.
 // Sentence: $PMTXTS,<seq>,<epoch>,<subms>,<systick>,<load>,<calerr>,<sincecal>,<temp>,<flags>,<dwt_pps>,<sof_frame>,<dwt_sof>*CC
 //   subms+(load-systick)/(load+1) = modelled sub-second position at the edge (phase error);
 //   ppm = calerr * 1e6 / (32768 * CAL_PERIOD)  [CAL_PERIOD=63];  temp = die °C;
@@ -246,9 +246,12 @@ static uint8_t emitPPSTimestamp(void){
   // and clear the pending flag only if no fresh PPS edge arrived since the snapshot (so a
   // record captured mid-send isn't silently dropped). FAIL also clears: the record is
   // undeliverable (USB de-inited under us), unlike BUSY where the host may drain the FIFO.
+  // BUSY that lasts half a second after the edge is a host that is connected and takes nothing
+  // (its port is closed). The record is given up then: while it waits the store is not written
+  // (pps_emit_pending), and it waited for good. The next edge makes a new record.
   __disable_irq();
   uint8_t r = CDC_Copy_Transmit((uint8_t*)line, (uint16_t)m);
-  if (r != USBD_BUSY && pps_cap.seq == snap_seq) pps_record_pending = 0;
+  if ((r != USBD_BUSY || decisec >= 5) && pps_cap.seq == snap_seq) pps_record_pending = 0;
   __enable_irq();
   return r;
 }
