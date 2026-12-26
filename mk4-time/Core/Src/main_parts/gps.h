@@ -110,7 +110,16 @@ void decodeRMC(void){
 
 }
 
+// The checksum of a sentence of rec bytes, which ends "*HH", CR, LF.
+static _Bool nmeaSumOk(uint8_t rec){
+  uint8_t sum = 0;
+  if (rec<9 || nmea[rec-5]!='*') return 0;
+  for (uint8_t i=1; i<rec-5; i++) sum ^= nmea[i];
+  return nmea[rec-4]=="0123456789ABCDEF"[sum>>4] && nmea[rec-3]=="0123456789ABCDEF"[sum&15];
+}
+
 void decodeGSV(uint8_t rec){
+  if (rec<18 || !nmeaSumOk(rec)) return;   // damaged, or too short to have a count
   unsigned int sv = (nmea[11]-'0')*10 + (nmea[12]-'0');
   uint8_t constellation = nmea[2];
   uint8_t signal_id;
