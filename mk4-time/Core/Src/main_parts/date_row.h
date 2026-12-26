@@ -151,6 +151,7 @@ static void sendDate_body( _Bool now ){
       if (currentTime%4 <2) {
         zo++;
         i = snprintf((char*)&uart2_tx_buffer[1], 11,"%s", zo);
+        if (i>10) i=10;   // snprintf gives the length of the whole name; ten characters of it were written
       } else {
         i = zo-loadedRulesString;
         if (i>10) i=10;
