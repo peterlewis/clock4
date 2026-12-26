@@ -233,7 +233,7 @@ static SMALL_CODE void cw_step(void){
   }
   char line[128]; int n = 0;
   if (cw.st == CW_ITEMS) {
-    char val[12]; const char *key = NULL;
+    char val[MX_VAL]; const char *key = NULL;
     while (cw.slot < MX_SIMPLE + NUM_DISPLAY_MODES && !menu_export_item(cw.slot, val)) cw.slot++;
     if (cw.slot >= MX_SIMPLE + NUM_DISPLAY_MODES) { cw.st = cw.changed ? CW_MARKER : CW_IDLE; return; }
     // The keys of one setting: tc_learn, tc_apply, tc_persist (8..10) and seg_balance, colon_balance (11, 12).

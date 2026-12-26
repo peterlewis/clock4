@@ -1017,6 +1017,9 @@ static void menu_record_key(uint8_t key_id, int32_t v){
 // "on" keeps a hand-set strength that config.txt gave.
 // Same CDC contract as the dumps: one line a pass, a busy endpoint is retried, no host means no send.
 static const char *const colon_key[] = { "slowfade", "heartbeat", "sawtooth", "alt_sawtooth", "toggle", "solid" };
+// The bytes a value takes with its end: the longest word any setting has, and a number of 11 characters.
+#define MX_VAL 16
+_Static_assert(sizeof "alt_sawtooth" <= MX_VAL, "the longest colon word does not fit the export's value");
 static const char *const mode_key[NUM_DISPLAY_MODES] = {
   [MODE_ISO8601_STD]="MODE_ISO8601_STD", [MODE_ISO_ORDINAL]="MODE_ISO_ORDINAL", [MODE_ISO_WEEK]="MODE_ISO_WEEK",
   [MODE_UNIX]="MODE_UNIX", [MODE_JULIAN_DATE]="MODE_JULIAN_DATE", [MODE_MODIFIED_JD]="MODE_MODIFIED_JD",
@@ -1042,7 +1045,7 @@ static const struct { uint8_t kid; const char *key; } menu_cfg_keys[MX_SIMPLE] =
   {KID_BALANCE,"seg_balance"}, {KID_BALANCE,"colon_balance"}, {KID_CUCKOO,"cuckoo"},
   {KID_BRIT,"brightness_report"}, {KID_FREQ_HOLD,"freq_hold"}, {KID_WATCHDOG,"watchdog"},
 };
-// Line `slot` of the export: 0 = the store does not hold it. val is at least 12 bytes.
+// Line `slot` of the export: 0 = the store does not hold it. val has MX_VAL bytes.
 static SMALL_CODE const char *menu_export_item(uint16_t slot, char *val){
   long num = -1; const char *word = NULL;
   if (slot >= MX_SIMPLE) {
@@ -1069,7 +1072,7 @@ static SMALL_CODE const char *menu_export_item(uint16_t slot, char *val){
     case 15: word = ovr.fh   ? "on" : "off"; break;
     default: word = ovr.wdt  ? "on" : "off"; break;
   }
-  if (word) strcpy(val, word); else snprintf(val, 12, "%ld", num);
+  if (word) strcpy(val, word); else snprintf(val, MX_VAL, "%ld", num);
   return menu_cfg_keys[slot].key;
 }
 static SMALL_CODE void menu_export_step(void){
@@ -1082,7 +1085,7 @@ static SMALL_CODE void menu_export_step(void){
   if (hUsbDeviceFS.dev_state != USBD_STATE_CONFIGURED) { menu_export_pending = 0; dn = -1; slot = 0; sent = 0; return; }
   if (dn < 0) {
     if (slot == 0 && sent == 0) gen = ee_gen;             // one set describes one state of the store
-    char body[80], val[12];
+    char body[80], val[MX_VAL];
     const char *key = NULL;
     while (slot < MX_SIMPLE + NUM_DISPLAY_MODES && !(key = menu_export_item(slot, val))) slot++;
     int n;
