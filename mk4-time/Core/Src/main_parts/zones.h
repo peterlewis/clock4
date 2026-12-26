@@ -90,14 +90,18 @@ SMALL_CODE uint8_t loadRules( char* cat, char* zo, struct tzrule* dest, uint32_t
   if (!RULES_RD(&numEntries, 1)) RULES_FAIL(RULES_HEADER_ERR);
 
   // TZRULES.BIN is host-writable over the USB mass-storage volume, so its length
-  // fields are untrusted: a rowLength larger than one rule slot, or numEntries larger
-  // than the array, would overrun rules[] (global RAM corruption / HardFault). Reject.
+  // fields are untrusted: a rowLength larger than one rule slot would overrun rules[]
+  // (global RAM corruption / HardFault). Reject.
   // Likewise a rule table that runs past the end of the file: reject BEFORE the first
   // write, so a truncated file can never leave dest[] half old zone, half new.
-  if (rowLength > sizeof dest[0] || numEntries > maxrules
+  if (rowLength > sizeof dest[0]
       || (uint64_t)zoAddr + (uint32_t)numEntries * rowLength > (uint64_t)f_size(&file)) {
     RULES_FAIL(RULES_HEADER_ERR);
   }
+
+  // Two zones have 221 rows, one pair for each summer up to 2086. The rows are in order of time, so the
+  // first ones are the ones to have: 162 of them last until 2078.
+  if (numEntries > maxrules) numEntries = (uint8_t)maxrules;
 
   f_lseek(&file, zoAddr);
 
