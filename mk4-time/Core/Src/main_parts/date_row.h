@@ -469,6 +469,15 @@ static void sendDate_body( _Bool now ){
   }
   }
 menu_send_term:
+  // The date board takes every byte with bit 7 set as a command: 0x9F starts its bootloader, 0x94 loads the nine
+  // bytes after it as its balance table. A text from config.txt or from USB can hold such bytes, and so can a
+  // name from a file on the drive: outside ASCII every character of UTF-8 is made of them (a sharp s is C3 9F).
+  // They are left out here, where every row passes, so the only commands in a frame are its first and last byte.
+  {
+    uint8_t n, kept = 0;
+    for (n = 1; n <= i; n++) if (!(uart2_tx_buffer[n] & 0x80)) uart2_tx_buffer[++kept] = uart2_tx_buffer[n];
+    i = kept;
+  }
   if (now) {
     uart2_tx_buffer[++i]= CMD_RELOAD_TEXT;
   } else {
