@@ -39,6 +39,15 @@ float parseBrightness(char *v, _Bool invert){
   return -1;
 }
 
+// One number of the fixed position. One that is no number, or is past the pole or the date line, is not given.
+static SMALL_CODE void parseFake(const char *v, float *to, uint8_t bit, float max){
+  char *end;
+  float d = strtof(v, &end);
+  _Bool ok = end!=v && fabsf(d)<=max;                // also refuses nan
+  *to = ok ? d : 0.0f;
+  config.fake_given = ok ? config.fake_given | bit : config.fake_given & ~bit;
+}
+
 #define set_mode_enabled(mode, value) \
   do { if ((config.modes_enabled[mode] = truthy(value))) requestMode=mode; \
        if (!from_serial) cfg_modes_defined |= (1ull<<(mode)); } while(0)   /* menu-precedence tracking */
@@ -171,9 +180,9 @@ SMALL_CODE void parseConfigString(char *key, char *value, _Bool from_serial) {
   } else if (strcasecmp(key, "Tolerance_time_100ms") == 0) {
     config.tolerance_100ms = atoi(value);
   } else if (strcasecmp(key, "fake_longitude") == 0) {
-    config.fake_long = atof(value);
+    parseFake(value, &config.fake_long, 2, 180.0f);
   } else if (strcasecmp(key, "fake_latitude") == 0) {
-    config.fake_lat = atof(value);
+    parseFake(value, &config.fake_lat, 1, 90.0f);
   } else if (strcasecmp(key, "colon_mode") == 0) {
 
     colonModeCivil = parseColonName(value);
@@ -395,7 +404,7 @@ SMALL_CODE void postConfigCleanup(void){
       sendDate(1);
   }
 
-  if (config.fake_long && config.fake_lat) {
+  if (fake_position()) {
     longitude = config.fake_long;
     latitude = config.fake_lat;
     new_position =1;
@@ -436,7 +445,7 @@ static const struct { const char *key, *def; } cfg_defaults[] = {
   {"MODE_SUN_AZEL","off"}, {"MODE_MOON","off"}, {"MODE_GRID","off"}, {"MODE_LATLON","off"},
   {"MODE_TEMPCOMP","off"}, {"MODE_LST","off"}, {"MODE_SOLAR","off"}, {"MODE_ADEV","off"},
   {"MODE_STAR","off"}, {"MODE_ZONE2","off"}, {"MODE_DARK","off"}, {"page_ms","0"},
-  {"fake_longitude","0"}, {"fake_latitude","0"}, {"nmea","on"}, {"pps","off"}, {"cuckoo","off"},
+  {"fake_longitude",""}, {"fake_latitude",""}, {"nmea","on"}, {"pps","off"}, {"cuckoo","off"},
   {"tc_learn","off"}, {"tc_apply","off"}, {"tc_rtc","off"}, {"tc_persist","off"}, {"freq_hold","off"},
   {"significance_fade","off"}, {"seg_balance","off"}, {"colon_balance","off"},
   {"colon_full_at","2048"}, {"colon_floor","20"}, {"tc_t0","40"}, {"tc_engage_s","2"},

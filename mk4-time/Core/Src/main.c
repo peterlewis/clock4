@@ -222,6 +222,7 @@ struct {
   uint32_t tolerance_100ms;
   float fake_long;
   float fake_lat;
+  uint8_t fake_given;           // 1: fake_lat is a latitude, 2: fake_long is a longitude
   time_t countdown_to;
   float brightness_override;
   volatile _Bool zone_override;
@@ -229,6 +230,9 @@ struct {
   _Bool modes_enabled[NUM_DISPLAY_MODES];
 
 } config = {0};
+// A fixed position from the config: both numbers, and not 0, 0, which turns it off. One of them may be 0: the
+// equator, the meridian of Greenwich.
+static _Bool fake_position(void){ return config.fake_given==3 && (config.fake_lat || config.fake_long); }
 // Sub-screen dwell (ms) for every mode that pages its date row. Unset -> 5500 ms, a
 // subjectively-tuned cadence found by feel. Floored at 250 ms so a tiny value can't
 // flood the date-board UART.
@@ -323,7 +327,7 @@ static _Bool zone_host_busy(void){
 static _Bool zone_lookup_due(void){
   _Bool host = zone_host_busy();   // ahead of the &&s: it must look on every pass, not only when a fix is waiting
   return new_position && !host && !qspi_write_time && !config.zone_override
-      && (data_valid || (config.fake_long && config.fake_lat))
+      && (data_valid || fake_position())
       && latitude>=-90.0 && latitude<=90.0 && longitude>=-180.0 && longitude<=180.0
       && !cuckoo_holds_lookup()
       && (!zone_gate || zone_lat>90.0 || (latitude-zone_lat)*(latitude-zone_lat) + (longitude-zone_lon)*(longitude-zone_lon) > 2.5e-5);

@@ -67,7 +67,7 @@ void decodeRMC(void){
   nextField() // Longitude  E/W
   if (*c == 'W') tempLongitude =-tempLongitude;
 
-  if (!config.fake_long && !config.fake_lat) {
+  if (!fake_position()) {
     longitude = tempLongitude;
     latitude = tempLatitude;
     new_position=1;
