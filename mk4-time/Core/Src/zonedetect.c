@@ -855,6 +855,7 @@ ZoneDetect *ZDOpenDatabase(FIL* fd)
         file=fd;
         zd_abort = 0;   // a new lookup starts here; one given up earlier no longer counts
         zd_for_host = 0;
+        mapCacheStart = 0xffffffff; mapCacheEnd = 0;   // the file can be another one than at the last lookup
 /*
         library->fd = open(path, O_RDONLY | O_CLOEXEC);
         if(library->fd < 0) {
