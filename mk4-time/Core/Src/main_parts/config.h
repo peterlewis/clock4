@@ -106,7 +106,9 @@ SMALL_CODE void parseConfigString(char *key, char *value, _Bool from_serial) {
     struct tm t = {0};
     if( sscanf(value, "%d-%d-%dT%d:%d:%dZ", &t.tm_year, &t.tm_mon, &t.tm_mday, &t.tm_hour, &t.tm_min, &t.tm_sec) >=3) {
 
-      if (t.tm_year > 9999) return; // arbitrary cutoff, ~3e6 days
+      // Only a date of the calendar: mktime goes month by month, and a day of 2147483647 took it more than 10 s
+      if (t.tm_year < 1970 || t.tm_year > 9999 || t.tm_mon < 1 || t.tm_mon > 12 || t.tm_mday < 1 || t.tm_mday > 31
+          || t.tm_hour < 0 || t.tm_hour > 24 || t.tm_min < 0 || t.tm_min > 59 || t.tm_sec < 0 || t.tm_sec > 60) return;
       t.tm_year -= 1900;
       t.tm_mon -= 1;
 
