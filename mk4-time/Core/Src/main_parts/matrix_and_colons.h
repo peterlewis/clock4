@@ -34,8 +34,12 @@ void setDisplayFreq(uint32_t freq){
   tx_buf[1]= (freq>>14) & 0x7F;
   tx_buf[2]= (freq>>7)  & 0x7F;
   tx_buf[3]= (freq)     & 0x7F;
+  // The UART can be busy with a row or with the balance table: the main loop then sends this again.
+  // Without that the date board kept its old rate while this board changed.
   if (HAL_UART_Transmit(&huart2, tx_buf, 4, 2) == HAL_OK) {
     delayedDisplayFreq = 0;
+  } else {
+    delayedDisplayFreq = freq;
   }
 
   uint32_t arr = round(16000000.0 / (float)freq) -1.0;
