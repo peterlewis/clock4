@@ -59,6 +59,7 @@ static void menuSetMode(uint8_t m, _Bool on){
     uint8_t j=0;
     for (uint8_t i=0;i<NUM_DISPLAY_MODES;i++)
       if (i!=MODE_STANDBY && config.modes_enabled[i]) j++;
+    if (m==MODE_FIRMWARE_CRC_T && config.modes_enabled[MODE_FIRMWARE_CRC_D]) j--;   // FW CRC is these two, and they go off together
     if (config.modes_enabled[m] && m!=MODE_STANDBY && j<=1){ menu_flash("LASt"); return; }  // refuse
   }
   config.modes_enabled[m]=on;
@@ -117,7 +118,7 @@ static int32_t g_wdt   (const MItem*m){ (void)m; return watchdog ? 1 : 0; }
 static void    s_wdt   (const MItem*m,int32_t v){ (void)m; watchdog = v?1:0; }
 static int32_t g_mode  (const MItem*m){ return config.modes_enabled[m->lo]; }
 static void    s_mode  (const MItem*m,int32_t v){ menuSetMode((uint8_t)m->lo, v?1:0); }
-static void    s_fwcrc (const MItem*m,int32_t v){ (void)m; menuSetMode(MODE_FIRMWARE_CRC_T,v?1:0); config.modes_enabled[MODE_FIRMWARE_CRC_D]=v?1:0; if (!config.modes_enabled[displayMode]) nextMode(0); }  // mirror menuSetMode's guard: never strand the view on a just-disabled mode
+static void    s_fwcrc (const MItem*m,int32_t v){ (void)m; menuSetMode(MODE_FIRMWARE_CRC_T,v?1:0); config.modes_enabled[MODE_FIRMWARE_CRC_D]=config.modes_enabled[MODE_FIRMWARE_CRC_T]; if (!config.modes_enabled[displayMode]) nextMode(0); }  // mirror menuSetMode's guard: never strand the view on a just-disabled mode
 // Factory reset (MIT_ACTION): EDIT opens a "SURE?" confirm; SAVE fires it -> factory_reset_step erases the
 // on-device store and re-reads config.txt (back to defaults, no reboot). CANCEL / a zero commit is a no-op.
 static int32_t g_reset (const MItem*m){ (void)m; return 0; }
