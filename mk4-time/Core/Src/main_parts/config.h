@@ -30,9 +30,10 @@ _Bool falsey(char const* str){
 // Accept a float between 0.0 and 1.0, or an int from 0 to 4095
 float parseBrightness(char *v, _Bool invert){
   if (!v[0]) return -1;
-  float b = strtof(v, NULL);
-  if (!isfinite(b) || b<0.0) return -1;
-  if (b<=1.0 && v[1]=='.')
+  char *end;
+  float b = strtof(v, &end);
+  if (end==v || !isfinite(b) || b<0.0) return -1;    // a word is no setting
+  if (b<=1.0 && strchr(v, '.'))
     return invert? (1.0-b) * 4095 : b*4095;
   if (b<=4095)
     return invert? 4095-b : b;
