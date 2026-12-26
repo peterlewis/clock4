@@ -344,10 +344,11 @@ SMALL_CODE void parseConfigString(char *key, char *value, _Bool from_serial) {
   } else if (key[0]=='B' && key[1]=='S' && key[3]==0) { //BS1, BS2, etc
     if (!key[2] || key[2]<'1' || key[2]>'0'+sizeof(brightnessCurve)/sizeof(brightnessCurve[0])) return;
 
-    char *c = &value[0];
-    while (*c++) if(*c==',') break;
-    if (*c==0) return;
-    *c=0; c++;
+    // Both numbers, or the line changes nothing. (The search used to look one byte ahead, so with no comma it
+    // ended past the end of the value, and read what an earlier line had left there as the second number.)
+    char *c = strchr(value, ',');
+    if (!c) return;
+    *c++ = 0;
 
     float in  = parseBrightness(value,0);
     float out = parseBrightness(c,1);
