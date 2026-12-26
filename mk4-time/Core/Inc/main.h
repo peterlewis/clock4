@@ -131,6 +131,8 @@ extern _Bool resendDate;
 // NMEA 0183 messages have a max length of 82 characters; the extended $PMTXTS (with the SOF-
 // correlation tail: dwt_pps, sof_frame, dwt_sof) runs ~110, so this sizes the tx/rx buffers for it.
 #define NMEA_BUF_SIZE 128
+// The sentence being received from the GPS module. Declared here, so main.c and the interrupt handlers have one size.
+extern uint8_t nmea[NMEA_BUF_SIZE];
 
 #define CMD_LOAD_TEXT          0x90
 #define CMD_SET_FREQUENCY      0x91

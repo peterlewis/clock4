@@ -68,7 +68,6 @@ extern DMA_HandleTypeDef hdma_usart2_tx;
 extern UART_HandleTypeDef huart1;
 extern UART_HandleTypeDef huart2;
 /* USER CODE BEGIN EV */
-extern uint8_t nmea[90];
 extern uint8_t satview[SV_COUNT];
 extern uint8_t satview_stale;
 extern uint16_t buffer_adc[ADC_BUFFER_SIZE];
