@@ -35,13 +35,15 @@ void displayOn(void){
 #define CMD_SET_SEG_BALANCE 0x94
 static void segbal_forward(uint32_t eff){
   static uint32_t eff_sent = 0xFFFFFFFFu;
-  static uint16_t resend = 0;
+  static uint32_t sent_ms = 0;
   static uint8_t  tx[10];
-  if (eff == eff_sent && ++resend < 2048u) return;         // re-assert every ~2 s (lost-frame heal)
+  // Sent again every 2 s, in case a frame was lost. Counted in time: the main loop makes many passes in
+  // a millisecond, and a count of passes sent the frame many times a second.
+  if (eff == eff_sent && (uint32_t)(uwTick - sent_ms) < 2000u) return;
   if (waitingForLatch || huart2.gState != HAL_UART_STATE_READY) return;   // retry a later poll
   tx[0] = CMD_SET_SEG_BALANCE;
   for (uint32_t n = 0; n <= 8u; n++) tx[1 + n] = (uint8_t)segbal_duty(n, eff);
-  if (HAL_UART_Transmit_DMA(&huart2, tx, 10) == HAL_OK) { eff_sent = eff; resend = 0; }
+  if (HAL_UART_Transmit_DMA(&huart2, tx, 10) == HAL_OK) { eff_sent = eff; sent_ms = uwTick; }
 }
 
 void segbal_poll(void){
