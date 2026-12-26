@@ -84,6 +84,7 @@ extern volatile uint32_t qspi_write_time;
 extern volatile uint32_t qspi_usb_read_time;
 
 volatile _Bool zd_abort =0;
+volatile _Bool zd_for_host =0;   // this lookup was given up for a computer on the drive, not for a fault of the map
 void ZDAbort(){
   zd_abort=1;
 }
@@ -94,7 +95,7 @@ void ZDAbort(){
 // Once given up, a lookup reads nothing more (zd_abort stays set until the next ZDOpenDatabase), and
 // ZDLookup and ZDHelperSimpleLookupString return no zone for it, so the caller tries again later.
 static _Bool mapReadGivenUp(void){
-  if (zd_abort || qspi_write_time || qspi_usb_read_time) zd_abort=1;
+  if (qspi_write_time || qspi_usb_read_time) zd_abort = zd_for_host = 1;
   return zd_abort;
 }
 
@@ -853,6 +854,7 @@ ZoneDetect *ZDOpenDatabase(FIL* fd)
 
         file=fd;
         zd_abort = 0;   // a new lookup starts here; one given up earlier no longer counts
+        zd_for_host = 0;
 /*
         library->fd = open(path, O_RDONLY | O_CLOEXEC);
         if(library->fd < 0) {

@@ -9,7 +9,9 @@
  *   - it reads nothing more from the drive once the computer has started;
  *   - it never returns a wrong zone made from the polygons it had seen so far;
  *   - it frees what it allocated;
- *   - the next lookup, with the computer gone, gives the right answer.
+ *   - the next lookup, with the computer gone, gives the right answer;
+ *   - it says that it gave way to the computer (zd_for_host), so the main loop can try again when the
+ *     drive is quiet. A clock with a fake position gets no new fix that would start the next lookup.
  *
  * It builds the firmware's own zonedetect.c (nothing else) over a map held in memory, and has the
  * computer start at every drive read a lookup makes, one run for each. Not part of the firmware
@@ -123,6 +125,7 @@ int main(int argc, char **argv){
     CHECK(z && !strcmp(z, place[i].zone), "%s: expected %s", place[i].name, place[i].zone);
     t_free(z);
     CHECK(live == before, "%s: %ld allocations left after a lookup", place[i].name, live - before);
+    CHECK(!zd_for_host, "%s: a lookup that ran to its end says that it gave way to a computer", place[i].name);
   }
   if (fails) { printf("\nFAILED: the map or the places are wrong. The rest was not run.\n"); return 1; }
 
@@ -143,7 +146,7 @@ int main(int argc, char **argv){
   /* 3. the computer starts part-way: at every drive read of the lookup, once with a read and once with
         a write, and keeps going. Then, with the computer gone, the next lookup must be right. */
   for (int w = 0; w < 2; w++) {
-    long runs = 0, gave_up = 0, wrong = 0, read_on = 0, leaked = 0, next_wrong = 0;
+    long runs = 0, gave_up = 0, wrong = 0, read_on = 0, leaked = 0, next_wrong = 0, said = 0, said_on = 0;
     for (int i = 0; i < NPLACE; i++) {
       for (long k = 1; k < need[i]; k++) {
         host_off(); host_at = k; host_writes = w; reads = 0; long before = live;
@@ -152,6 +155,7 @@ int main(int argc, char **argv){
         alarm(0);
         runs++;
         if (!z) gave_up++;
+        if (zd_for_host) said++;                                 /* it tells the main loop why it stopped */
         if (z && strcmp(z, place[i].zone)) wrong++;              /* a zone from part of the map */
         if (host_began >= 0 && reads != host_began) read_on++;   /* a drive read after the computer started */
         t_free(z);
@@ -159,6 +163,7 @@ int main(int argc, char **argv){
         host_off(); reads = 0;
         char *again = lookup(place[i].lat, place[i].lon);
         if (!again || strcmp(again, place[i].zone)) next_wrong++;
+        if (zd_for_host) said_on++;                              /* ...and the next lookup starts clean */
         t_free(again);
       }
     }
@@ -169,6 +174,8 @@ int main(int argc, char **argv){
     CHECK(read_on == 0,    "%ld runs read the drive after the computer started", read_on);
     CHECK(leaked == 0,     "%ld runs left memory allocated", leaked);
     CHECK(next_wrong == 0, "%ld times the next lookup, with the computer gone, was wrong", next_wrong);
+    CHECK(said == runs,    "%ld runs did not say that they gave way to the computer", runs - said);
+    CHECK(said_on == 0,    "%ld times the next lookup still said so", said_on);
   }
 
   /* 4. given up stays given up: the computer's read ending does not start the lookup reading again,

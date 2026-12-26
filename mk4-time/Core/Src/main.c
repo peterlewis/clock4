@@ -312,12 +312,13 @@ extern USBD_HandleTypeDef hUsbDeviceFS;
 #define ZONE_HOST_QUIET_MS 2000u
 // The storage handlers set qspi_usb_read_time and qspi_write_time, and the 10 Hz interrupt clears
 // them 10 and 100 ms after the last transfer. This remembers when either was last seen set.
+static uint32_t zone_host_seen;
+static _Bool zone_host_is_busy = 0;
+static void zone_host_mark(void){ zone_host_seen = uwTick; zone_host_is_busy = 1; }
 static _Bool zone_host_busy(void){
-  static uint32_t seen;
-  static _Bool busy = 0;
-  if (qspi_write_time || qspi_usb_read_time) { seen = uwTick; busy = 1; }
-  else if (busy && (uint32_t)(uwTick - seen) >= ZONE_HOST_QUIET_MS) busy = 0;
-  return busy;
+  if (qspi_write_time || qspi_usb_read_time) zone_host_mark();
+  else if (zone_host_is_busy && (uint32_t)(uwTick - zone_host_seen) >= ZONE_HOST_QUIET_MS) zone_host_is_busy = 0;
+  return zone_host_is_busy;
 }
 static _Bool zone_lookup_due(void){
   _Bool host = zone_host_busy();   // ahead of the &&s: it must look on every pass, not only when a fix is waiting
@@ -329,9 +330,16 @@ static _Bool zone_lookup_due(void){
 }
 // The gate measures from the last fix whose rules loaded. A lookup that was cut short, found no map
 // file, or could not load its rules leaves no such fix, so the next one tries again.
+// A lookup that gave way to a computer (zd_for_host, zonedetect.c) is tried again when the drive is quiet.
+// With GPS the next fix does that by itself. A fake position is given once, when config.txt is read, so
+// the position is marked new again here. The mark on the host keeps the two quiet seconds even when the
+// computer's read was over before the main loop looked at the drive again.
 static void zone_lookup_done(double lat, double lon, _Bool loaded){
   if (loaded) { zone_lat=lat; zone_lon=lon; }
-  else zone_lat=999.0;
+  else {
+    zone_lat=999.0;
+    if (zd_for_host) { new_position=1; zone_host_mark(); }
+  }
 }
 
 void generateDACbuffer(uint16_t * buf) {
@@ -631,6 +639,7 @@ int main(void)
     if (zone_lookup_due()) {
 
       new_position=0;
+      zd_for_host=0;   // set by a lookup that gives way; cleared here too, for a lookup that never opens the map
       double fix_lat=latitude, fix_lon=longitude;   // the fix this lookup is for
       _Bool zone_loaded=0;
       fatfs_busy=1;   // map lookup + loadRulesSingle touch FATFS; block the eject-time check

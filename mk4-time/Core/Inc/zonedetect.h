@@ -86,6 +86,8 @@ ZD_EXPORT float* ZDPolygonToList(const ZoneDetect *library, uint32_t polygonId, 
 ZD_EXPORT char* ZDHelperSimpleLookupString(const ZoneDetect* library, float lat, float lon);
 
 void ZDAbort(void);
+/* Set when the lookup since the last ZDOpenDatabase gave way to a computer that uses the drive. */
+extern volatile _Bool zd_for_host;
 
 #ifdef __cplusplus
 }
