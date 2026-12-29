@@ -102,9 +102,9 @@ void PPS(void)
   restartSecond();
   strobe_step(1);
 
-  buffer_c[3].low=cLut[0];
-  buffer_c[2].low=cLut[0];
-  buffer_c[1].low=cLut[0];
+  buffer_c[3].low = STROBE_LIT(cLut[0]);
+  buffer_c[2].low = STROBE_LIT(cLut[0]);
+  buffer_c[1].low = STROBE_LIT(cLut[0]);
   loadNextTimestamp();
   millisec=0;
   centisec=0;
@@ -151,9 +151,9 @@ void PPS_Countdown(void)
   restartSecond();
   strobe_step(1);
 
-  buffer_c[3].low=cLut[9];
-  buffer_c[2].low=cLut[9];
-  buffer_c[1].low=cLut[9];
+  buffer_c[3].low = STROBE_LIT(cLut[9]);
+  buffer_c[2].low = STROBE_LIT(cLut[9]);
+  buffer_c[1].low = STROBE_LIT(cLut[9]);
   loadNextTimestamp();
   millisec=0;
   centisec=0;

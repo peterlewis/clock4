@@ -36,9 +36,9 @@ void SysTick_CountUp_P3(void)
 {
   timetick()
 
-  buffer_c[3].low=cLut[millisec];
-  buffer_c[2].low=cLut[centisec];
-  buffer_c[1].low=cLut[decisec];
+  buffer_c[3].low = STROBE_LIT(cLut[millisec]);
+  buffer_c[2].low = STROBE_LIT(cLut[centisec]);
+  buffer_c[1].low = STROBE_LIT(cLut[decisec]);
 
   segbal_isr_refresh();   // mirrors track the masters at ISR freshness (seg_balance)
 
@@ -58,8 +58,8 @@ void SysTick_CountUp_P3(void)
 void SysTick_CountUp_P2(void) {
   timetick()
 
-  buffer_c[2].low=cLut[centisec];
-  buffer_c[1].low=cLut[decisec];
+  buffer_c[2].low = STROBE_LIT(cLut[centisec]);
+  buffer_c[1].low = STROBE_LIT(cLut[decisec]);
 
   segbal_isr_refresh();
 
@@ -75,7 +75,7 @@ void SysTick_CountUp_P1(void) {
 
   timetick()
 
-  buffer_c[1].low=cLut[decisec];
+  buffer_c[1].low = STROBE_LIT(cLut[decisec]);
 
   segbal_isr_refresh();
 
@@ -137,9 +137,9 @@ void SysTick_CountDown_P3(void)
 {
   timetick()
 
-  buffer_c[3].low=cLut[9-millisec];
-  buffer_c[2].low=cLut[9-centisec];
-  buffer_c[1].low=cLut[9-decisec];
+  buffer_c[3].low = STROBE_LIT(cLut[9-millisec]);
+  buffer_c[2].low = STROBE_LIT(cLut[9-centisec]);
+  buffer_c[1].low = STROBE_LIT(cLut[9-decisec]);
 
   segbal_isr_refresh();
 
@@ -157,8 +157,8 @@ void SysTick_CountDown_P2(void)
   timetick()
 
   //buffer_c[3].low=cLut[9-millisec];
-  buffer_c[2].low=cLut[9-centisec];
-  buffer_c[1].low=cLut[9-decisec];
+  buffer_c[2].low = STROBE_LIT(cLut[9-centisec]);
+  buffer_c[1].low = STROBE_LIT(cLut[9-decisec]);
 
   segbal_isr_refresh();
 
@@ -177,7 +177,7 @@ void SysTick_CountDown_P1(void)
 
   //buffer_c[3].low=cLut[9-millisec];
   //buffer_c[2].low=cLut[9-centisec];
-  buffer_c[1].low=cLut[9-decisec];
+  buffer_c[1].low = STROBE_LIT(cLut[9-decisec]);
 
   segbal_isr_refresh();
 
@@ -218,9 +218,9 @@ void SysTick_Alt_P3(void)
 {
   timetick()
 
-  buffer_c[3].low=cLut[millisec];
-  buffer_c[2].low=cLut[centisec];
-  buffer_c[1].low=cLut[decisec];
+  buffer_c[3].low = STROBE_LIT(cLut[millisec]);
+  buffer_c[2].low = STROBE_LIT(cLut[centisec]);
+  buffer_c[1].low = STROBE_LIT(cLut[decisec]);
 
   segbal_isr_refresh();
 
@@ -234,8 +234,8 @@ void SysTick_Alt_P3(void)
 void SysTick_Alt_P2(void) {
   timetick()
 
-  buffer_c[2].low=cLut[centisec];
-  buffer_c[1].low=cLut[decisec];
+  buffer_c[2].low = STROBE_LIT(cLut[centisec]);
+  buffer_c[1].low = STROBE_LIT(cLut[decisec]);
 
   segbal_isr_refresh();
 
@@ -249,7 +249,7 @@ void SysTick_Alt_P2(void) {
 void SysTick_Alt_P1(void) {
   timetick()
 
-  buffer_c[1].low=cLut[decisec];
+  buffer_c[1].low = STROBE_LIT(cLut[decisec]);
 
   segbal_isr_refresh();
 
