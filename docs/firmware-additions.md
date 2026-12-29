@@ -935,7 +935,7 @@ millisecond. When N matches the pace of a digit, that digit stands still. A litt
 slowly up or down. The rest of the time row is not touched.
 
 EDIT starts it, always at `100.00`. Button 1 goes down this table and button 2 goes up. The date row
-shows the station, which is the rate in Hz:
+shows the station, which is the rate in Hz, and does not blink as other resting values do:
 
 | Station | Flash every | What the eye gets |
 |---|---|---|
@@ -952,16 +952,26 @@ shows the station, which is the rate in Hz:
 The still stations, `100.00`, `10.000` and `1.0000`, read the crystal against GPS. The flashes are
 timed by the clock's own crystal, uncorrected, and the digits by GPS. If the ms digit leaves 0, the
 crystal has drifted against GPS since the station was chosen. A digit that climbs means a slow
-crystal, one that falls a fast one. At 5 parts per million the first step comes after about 100
-seconds and the next ones every 200.
+crystal, one that falls a fast one. This holds only while the clock is locked to GPS.
+
+Half a millisecond of drift moves the digit by one, and every further millisecond moves it again. At
+5 parts per million that is after about 100 seconds and then every 200, at 0.8 after about ten
+minutes. A digit that stands still for the whole ten minutes that the strobe runs unattended is the
+reading of a good crystal.
 
 Read the still stations with `ms_align = on`. With it off, on a clock whose count runs one millisecond
 ahead in most seconds (see [ms_align](#ms_align)), they hop by one in some seconds. That is the count
 and not the crystal.
 
+Only digits that count are strobed. Dashes, the zeros of a countdown that has run out, and the time
+row under `UTC OFFS` and the display test stay as they are, so on a clock that has been without GPS
+long enough to show three dashes EDIT changes nothing on the time row.
+
 The strobe is worked from the menu only and stores nothing. It runs while the editor is open: APPLY
 and CANCEL both just end it. The fifteen-second rule is held off for the first ten minutes after
-EDIT, so a strobe left alone ends by itself after ten minutes and fifteen seconds.
+EDIT, so a strobe left alone ends by itself after ten minutes and fifteen seconds. A setting changed
+earlier in the same visit to the menu is saved when the menu closes, so unplugging the clock while the
+strobe runs loses it.
 
 ### Factory reset
 
