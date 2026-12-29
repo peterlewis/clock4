@@ -9,18 +9,26 @@
 //
 // The period runs on the crystal's own cycle counter, which nothing corrects, and the digits run on GPS.
 // A digit that leaves its place at a station that should stand still is the crystal drifting against GPS.
-#define STROBE_STATIONS 9
-#define STROBE_FIRST    1              // `100.00`: where the editor opens
+#define STROBE_STATIONS 17
+#define STROBE_FIRST    2              // `10.00`: where the editor opens
+#define STROBE_AGAIN    7              // `111`: starts again in every second
 #define STROBE_DASH     0b01000000     // what setPrecision writes into a place it will not show
 
-// The rate in Hz as the date row shows it, and the period in cycles of the 80 MHz counter. Three stations
-// to a group: a flash every 10 ms, 100 ms, 1 s. A station's first flash waits until 1 + station / 3
-// counters read 0: the ms; the ms and cs; the ms, cs and ds.
+// The stations, shortest period first. A label is the time between flashes in milliseconds, as the date row
+// shows it; from `100` up it is also the step that the digits take. The periods are in cycles of the 80 MHz
+// counter. A station's first flash waits until so many counters read 0: the ms; the ms and cs; the ms, cs
+// and ds.
 static const char *const strobe_labels[STROBE_STATIONS] = {
-  "100.10", "100.00", "99.90", "10.010", "10.000", "9.990", "1.0010", "1.0000", "0.9990"
+  "9.90", "9.99", "10.00", "10.01", "10.10", "100",
+  "101", "111", "125", "200", "250", "900", "999", "1000", "1001", "1100", "1111"
 };
 static const uint32_t strobe_periods[STROBE_STATIONS] = {
-  799200, 800000, 800800, 7992000, 8000000, 8008000, 79920000, 80000000, 80080000
+  792000, 799200, 800000, 800800, 808000, 8000000,
+  8080000, 8880000, 10000000, 16000000, 20000000, 72000000, 79920000, 80000000, 80080000, 88000000, 88880000
+};
+static const uint8_t strobe_zeros_of[STROBE_STATIONS] = {
+  1, 1, 1, 1, 1, 2,
+  3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3
 };
 
 static volatile uint8_t  strobe_on = 0;            // the one byte every boundary tests
@@ -33,6 +41,7 @@ static volatile uint16_t strobe_sweeps[3][8];      // [tenths, hundredths, thous
 static uint32_t strobe_period = 0;                 // 0: off
 static uint32_t strobe_acc, strobe_last;           // cycles since the last flash; the counter at the last boundary
 static uint8_t  strobe_zeros, strobe_waiting;      // how many counters must read 0 for the first flash; it has not come yet
+static uint8_t  strobe_again;                      // the station is `111`
 
 #define STROBE_HALF_TICK 40000u
 
@@ -61,6 +70,10 @@ SMALL_CODE void strobe_stop(void){
 //  - At the top of the second a tick and the edge can be microseconds apart, in either order. A flash ends at
 //    the first boundary that comes at least half a tick after the one before it, so the second of two close
 //    boundaries neither cuts it short nor loses it.
+//  - 1000 is not a multiple of 111, so `111` starts again in every second: from .990 on it waits for .000. It
+//    goes by the count and not by the edge. With ms_align off the count can be a millisecond ahead, and a
+//    station that starts at the edge then shows 001 112 223. It waits whether a flash is due or not: an edge in
+//    the middle of the count, when GPS is found again, costs the figure no more than the rest of that second.
 static __attribute__((noinline)) void strobe_boundary(uint32_t edge){
   uint8_t request = strobe_request;
   if (request) {
@@ -72,13 +85,15 @@ static __attribute__((noinline)) void strobe_boundary(uint32_t edge){
       return;
     }
     strobe_period  = strobe_periods[request - 1];
-    strobe_zeros   = 1 + (request - 1) / 3;
+    strobe_zeros   = strobe_zeros_of[request - 1];
+    strobe_again   = (request - 1 == STROBE_AGAIN);
     strobe_waiting = 1;
   }
 
   uint32_t now = DWT->CYCCNT, d = now - strobe_last;
   strobe_last = now;
 
+  if (strobe_again && decisec == 9 && centisec == 9) strobe_waiting = 1;
   if (strobe_waiting) {
     if (edge || (millisec == 0 && (strobe_zeros < 2 || centisec == 0) && (strobe_zeros < 3 || decisec == 0))) {
       strobe_waiting = 0;
