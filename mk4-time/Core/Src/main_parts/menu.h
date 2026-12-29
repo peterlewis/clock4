@@ -385,6 +385,7 @@ static void menu_show_stage(void){
   if (menu_layer==L0_CLOCK && menu_stage==3 && menu_cycle==0) s = "";  // REBOOT arms on the 2nd cycle only — never label what won't fire
   if (menu_layer==L2_ITEM && menu_stage==1 && menu_items[menu_idx].type==MIT_INFO) s = "";  // read-only row: no EDIT to offer
   if (menu_layer==L3_EDIT && menu_items[menu_idx].type==MIT_TOGGLE && (menu_stage==1||menu_stage==2)) s = "DONE";  // a toggle exits-and-saves on either shallow release
+  if (menu_layer==L3_EDIT && menu_is_strobe(&menu_items[menu_idx]) && menu_stage!=2) s = "STOP";  // nothing is applied or taken back: both ways out end the strobe
   menu_show(s[0]? s : "----");
 }
 static void menu_fire_stage(void){
@@ -463,7 +464,7 @@ SMALL_CODE void menu_poll(void){
   // §7A display refinement (spec: mechanism A — time-board only, works on a stock date board):
   //  - EDITOR BLINK: a resting editor value blinks at 1 Hz (the digital-watch "you are setting
   //    this" idiom); it stays SOLID while actively scrubbing (any event in the last 600 ms) so the
-  //    number never flickers under your thumb. ACTION confirms and the strobe's rate stay steady.
+  //    number never flickers under your thumb. ACTION confirms and the strobe's station stay steady.
   //  - IDLE WARNING: ~3 s before the 15 s idle-abandon strikes, the whole row flickers once
   //    (300 ms) — "act or lose the edit". Any button press resets the clock on both behaviours.
   // Chord stage labels always win (menu_chord suppresses both).
