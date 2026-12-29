@@ -960,14 +960,16 @@ resting values do. From `100` up, that number is also the step the digits take:
 | `1111` | 000 111 222 to 999, then 110 221, one flash every 1.1 s. |
 
 The stations from `101` on begin at .000, so their first flash can take a second to come. `999`,
-`1000` and `1001` begin alike and differ from the second flash on. In a countdown the digits run
-down, and so do these figures: `111` shows 999 888 777 to 111.
+`1000` and `1001` begin alike and differ from the second flash on.
+
+In a countdown the digits run down, and every figure is mirrored: 9 stands for 0, and up for down.
+`111` shows 999 888 777 to 111, `10.00` stands at 9, and `900` walks up.
 
 The still stations, `10.00`, `100` and `1000`, read the crystal against GPS. The flashes are
 timed by the clock's own crystal, uncorrected, and the digits by GPS. If the ms digit leaves 0, the
 crystal has drifted against GPS since the station was chosen. A digit that climbs means a slow
-crystal, one that falls a fast one. This holds only while the clock is locked to GPS. `111` cannot
-show it, because it starts again in every second.
+crystal, one that falls a fast one; in a countdown it is the other way round. This holds only while the
+clock is locked to GPS. `111` cannot show it, because it starts again in every second.
 
 Half a millisecond of drift moves the digit by one, and every further millisecond moves it again. At
 5 parts per million that is after about 100 seconds and then every 200, at 0.8 after about ten
@@ -976,7 +978,10 @@ reading of a good crystal.
 
 Read the still stations with `ms_align = on`. With it off, on a clock whose count runs one millisecond
 ahead in most seconds (see [ms_align](#ms_align)), they hop by one in some seconds. That is the count
-and not the crystal. `111` can be one off for such a second too.
+and not the crystal. The figures of the other stations are one off in such a second too.
+
+When GPS comes back after a gap, the count can jump, and the figures jump with it. `111` is right again
+from the next second. Any other station stays shifted until you choose it again.
 
 Only digits that count are strobed. Dashes, the zeros of a countdown that has run out, and the time
 row under `UTC OFFS` and the display test stay as they are, so on a clock that has been without GPS
