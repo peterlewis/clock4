@@ -865,7 +865,8 @@ whatever is currently shown — so you read the label, and let go on the one you
 - In an item list: `EDIT`, `BACK` (to the sections), `CLOCK`.
 - In a value editor: `APPLY`, `----`, `CANCEL` — commit and discard are separated by the buffer
   stage, so overshooting an APPLY can never silently discard the edit. On/off items show `DONE`
-  instead (they save on any shallow release); the deep stage is still `CANCEL`.
+  instead (they save on any shallow release); the deep stage is still `CANCEL`. The strobe, which
+  keeps nothing, shows `STOP`, `----`, `STOP`.
 
 The deep (third) stage is a consistent bail-out: from anywhere inside the menu it returns to the
 clock.
@@ -934,25 +935,39 @@ millisecond in every N and leaves them dark for the rest. Each flash shows the d
 millisecond. When N matches the pace of a digit, that digit stands still. A little off, and it counts
 slowly up or down. The rest of the time row is not touched.
 
-EDIT starts it, always at `100.00`. Button 1 goes down this table and button 2 goes up. The date row
-shows the station, which is the rate in Hz, and does not blink as other resting values do:
+EDIT starts it, always at `10.00`. Button 1 goes down this table and button 2 goes up. The date row
+shows the station, which is the time between flashes in milliseconds, and does not blink as other
+resting values do. From `100` up, that number is also the step the digits take:
 
-| Station | Flash every | What the eye gets |
-|---|---|---|
-| `100.10` | 9.990 ms | The ms digit counts down, one a second. |
-| `100.00` | 10.000 ms | The ms digit stands at 0. |
-| `99.90` | 10.010 ms | The ms digit counts up, one a second. |
-| `10.010` | 99.90 ms | Ten flashes a second. The last two digits stand, the ms digit counting down one a second. |
-| `10.000` | 100.00 ms | The last two digits stand at 00. |
-| `9.990` | 100.10 ms | As `10.010`, counting up. |
-| `1.0010` | 999 ms | One flash a second: .000, .999, .998. All three digits, each flash 1 ms earlier. |
-| `1.0000` | 1000 ms | One flash a second, always .000. |
-| `0.9990` | 1001 ms | One flash a second: .000, .001, .002. |
+| Station | What the small digits do |
+|---|---|
+| `9.90` | The last digit runs backwards, about ten a second. |
+| `9.99` | The last digit counts down, one a second. |
+| `10.00` | The last digit stands at 0. |
+| `10.01` | The last digit counts up, one a second. |
+| `10.10` | The last digit counts up, about ten a second. |
+| `100` | 000 100 200 to 900. |
+| `101` | 000 101 202 to 909, then 010 111 212. |
+| `111` | 000 111 222 to 888, again in every second. |
+| `125` | 000 125 250 375 500 625 750 875. |
+| `200` | 000 200 400 600 800. |
+| `250` | 000 250 500 750. |
+| `900` | 000 900 800 700: the tenths walk down. |
+| `999` | 000 999 998 997. |
+| `1000` | 000, once a second. |
+| `1001` | 000 001 002 003. |
+| `1100` | 000 100 200 300: the tenths walk up, one flash every 1.1 s. |
+| `1111` | 000 111 222 to 999, then 110 221, one flash every 1.1 s. |
 
-The still stations, `100.00`, `10.000` and `1.0000`, read the crystal against GPS. The flashes are
+The stations from `101` on begin at .000, so their first flash can take a second to come. `999`,
+`1000` and `1001` begin alike and differ from the second flash on. In a countdown the digits run
+down, and so do these figures: `111` shows 999 888 777 to 111.
+
+The still stations, `10.00`, `100` and `1000`, read the crystal against GPS. The flashes are
 timed by the clock's own crystal, uncorrected, and the digits by GPS. If the ms digit leaves 0, the
 crystal has drifted against GPS since the station was chosen. A digit that climbs means a slow
-crystal, one that falls a fast one. This holds only while the clock is locked to GPS.
+crystal, one that falls a fast one. This holds only while the clock is locked to GPS. `111` cannot
+show it, because it starts again in every second.
 
 Half a millisecond of drift moves the digit by one, and every further millisecond moves it again. At
 5 parts per million that is after about 100 seconds and then every 200, at 0.8 after about ten
@@ -961,17 +976,17 @@ reading of a good crystal.
 
 Read the still stations with `ms_align = on`. With it off, on a clock whose count runs one millisecond
 ahead in most seconds (see [ms_align](#ms_align)), they hop by one in some seconds. That is the count
-and not the crystal.
+and not the crystal. `111` can be one off for such a second too.
 
 Only digits that count are strobed. Dashes, the zeros of a countdown that has run out, and the time
 row under `UTC OFFS` and the display test stay as they are, so on a clock that has been without GPS
 long enough to show three dashes EDIT changes nothing on the time row.
 
-The strobe is worked from the menu only and stores nothing. It runs while the editor is open: APPLY
-and CANCEL both just end it. The fifteen-second rule is held off for the first ten minutes after
-EDIT, so a strobe left alone ends by itself after ten minutes and fifteen seconds. A setting changed
-earlier in the same visit to the menu is saved when the menu closes, so unplugging the clock while the
-strobe runs loses it.
+The strobe is worked from the menu only and stores nothing. It runs while the editor is open. Hold
+both buttons and let go on either `STOP` to end it. The fifteen-second rule is held off for the first
+ten minutes after EDIT, so a strobe left alone ends by itself after ten minutes and fifteen seconds. A
+setting changed earlier in the same visit to the menu is saved when the menu closes, so unplugging the
+clock while the strobe runs loses it.
 
 ### Factory reset
 
