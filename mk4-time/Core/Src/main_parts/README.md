@@ -84,6 +84,7 @@ Their order in it follows the order of the sections here.
 | `time_row.h` | The big digits: the next second, countdown, the sidereal / solar / second-zone timebases, the RTC write |
 | `gps.h` | The NMEA sentences the clock reads: RMC for time and position, GSV for satellites in view |
 | `scan.h` | The display scan: its length, the per-digit dimming inputs, and the per-segment balance maths (seg_balance) |
+| `strobe.h` | The strobe on the small digits: its stations, the step at every millisecond boundary, the gate the numerals are painted through |
 | `cuckoo.h` | Scheduled flourishes on the time row |
 | `scan_compose.h` | The display on and off, and the balance, the fade and the cuckoo composed into the scan |
 | `matrix_and_colons.h` | The scan rate, and the colon animations and their brightness |

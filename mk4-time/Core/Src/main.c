@@ -280,6 +280,7 @@ extern USBD_HandleTypeDef hUsbDeviceFS;
 #include "main_parts/time_row.h"            // the big digits: the next second, countdown, the sidereal / solar / second-zone timebases, the RTC write
 #include "main_parts/gps.h"                 // the NMEA sentences the clock reads: RMC for time and position, GSV for satellites in view
 #include "main_parts/scan.h"                // the display scan: its length, the per-digit dimming inputs, and the per-segment balance maths (seg_balance)
+#include "main_parts/strobe.h"              // the strobe on the small digits: its stations, the step at every millisecond boundary, the gate
 #include "main_parts/cuckoo.h"              // scheduled flourishes on the time row
 #include "main_parts/scan_compose.h"        // the display on and off, and the balance, the fade and the cuckoo composed into the scan
 #include "main_parts/matrix_and_colons.h"   // the scan rate, and the colon animations and their brightness

@@ -29,7 +29,8 @@
           loadNextTimestamp(); \
         } \
       } \
-    }
+    } \
+    strobe_step(0);
 
 void SysTick_CountUp_P3(void)
 {
@@ -118,6 +119,7 @@ void SysTick_CountUp_NoUpdate(void) {
       }
     }
   }
+  strobe_step(0);
 
   segbal_isr_refresh();   // masters are main-loop-drawn here (TEXT etc.) — keep mirrors no staler
 

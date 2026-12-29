@@ -100,6 +100,7 @@ void PPS(void)
 {
   capturePPS();
   restartSecond();
+  strobe_step(1);
 
   buffer_c[3].low=cLut[0];
   buffer_c[2].low=cLut[0];
@@ -127,6 +128,7 @@ void PPS_NoUpdate(void)
 {
   capturePPS();
   restartSecond();
+  strobe_step(1);
   triggerPendSV();
 
   millisec=0;
@@ -147,6 +149,7 @@ void PPS_Countdown(void)
 {
   capturePPS();
   restartSecond();
+  strobe_step(1);
 
   buffer_c[3].low=cLut[9];
   buffer_c[2].low=cLut[9];
