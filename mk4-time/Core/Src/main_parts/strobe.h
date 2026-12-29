@@ -37,8 +37,10 @@ static uint8_t  strobe_zeros, strobe_waiting;      // how many counters must rea
 #define STROBE_HALF_TICK 40000u
 
 // The main loop asks and the next boundary acts, so the step never sees half a station and no interrupt is
-// masked. The request is written before strobe_on: a step that runs has something to do.
+// masked. The request is written before strobe_on: a step that runs has something to do. The table of sweeps is
+// filled before both: the first flash can come before the main loop's next refill.
 SMALL_CODE void strobe_start(uint32_t station){
+  segbal_strobe_sweeps();
   strobe_station = (uint8_t)station;
   strobe_request = (uint8_t)(1 + station);
   strobe_on = 1;
@@ -105,3 +107,10 @@ static inline void strobe_step(uint32_t edge){
 
 // A numeral on its way into buffer_c[1..3].low: itself in a lit millisecond, nothing in a dark one.
 #define STROBE_LIT(seg) ((uint8_t)((seg) & strobe_gate))
+
+// The same at a PPS edge, whose handlers paint all three places. A place that may not be shown holds a dash,
+// which PendSV puts back microseconds after a numeral painted over it. The refresh that follows the edge while
+// the strobe is on would hold that numeral in the mirrors for a millisecond, so the dash is then left as it is.
+#define STROBE_EDGE(col, seg) do { \
+    if (!strobe_on || buffer_c[col].low != STROBE_DASH) buffer_c[col].low = STROBE_LIT(seg); \
+  } while (0)

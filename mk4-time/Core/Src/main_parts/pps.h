@@ -102,10 +102,11 @@ void PPS(void)
   restartSecond();
   strobe_step(1);
 
-  buffer_c[3].low = STROBE_LIT(cLut[0]);
-  buffer_c[2].low = STROBE_LIT(cLut[0]);
-  buffer_c[1].low = STROBE_LIT(cLut[0]);
+  STROBE_EDGE(3, cLut[0]);
+  STROBE_EDGE(2, cLut[0]);
+  STROBE_EDGE(1, cLut[0]);
   loadNextTimestamp();
+  if (strobe_on) segbal_isr_refresh();   // no tick does it here, and a flash can begin or end at the edge
   millisec=0;
   centisec=0;
   decisec=0;
@@ -151,10 +152,11 @@ void PPS_Countdown(void)
   restartSecond();
   strobe_step(1);
 
-  buffer_c[3].low = STROBE_LIT(cLut[9]);
-  buffer_c[2].low = STROBE_LIT(cLut[9]);
-  buffer_c[1].low = STROBE_LIT(cLut[9]);
+  STROBE_EDGE(3, cLut[9]);
+  STROBE_EDGE(2, cLut[9]);
+  STROBE_EDGE(1, cLut[9]);
   loadNextTimestamp();
+  if (strobe_on) segbal_isr_refresh();   // no tick does it here, and a flash can begin or end at the edge
   millisec=0;
   centisec=0;
   decisec=0;
