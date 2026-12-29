@@ -49,6 +49,7 @@ static SMALL_CODE void menu_to_L0(void){
   menu_layer=L0_CLOCK; menu_chord=0; menu_stage=0; menu_run_dir=0; menu_run_len=0; menu_text[0]=0;
   if (colon_preview != 0xFF){ colon_preview = 0xFF; applyColonForMode(); }  // §3.5: never leave a preview stuck if we idle/EXIT mid-edit
   if (ck_menu_prev){ ck_menu_prev = 0; cuckoo_abort(); }                    // likewise the cuckoo editor's performing piece
+  strobe_stop();                                                            // and the strobe
   // KEEP menu_section/menu_idx: SETUP re-entry resumes on the last section (and last item, §fire_stage).
   if (decisec!=9) sendDate(1); else menu_repaint=1;      // restore the normal date row
 }
@@ -138,6 +139,11 @@ static void    s_cuckoo(const MItem*m,int32_t v){ (void)m;
   if (ck_menu_prev && cuckoo != pv) ck_preview(cuckoo);
 }
 
+// STROBE: not a setting. A station runs while its editor is open; every way out stops it, and nothing is recorded.
+static int32_t g_strobe(const MItem*m){ (void)m; return strobe_station < STROBE_STATIONS ? strobe_station : STROBE_FIRST; }
+static void    s_strobe(const MItem*m,int32_t v){ (void)m; strobe_start((uint32_t)v); }
+static _Bool   menu_is_strobe(const MItem*m){ return m->set == s_strobe; }   // the row has no key of its own
+
 #define MODE_ROW(mo,sec,lab) { KID_MODE_BASE+(mo), MIT_TOGGLE, lab, (mo),1,1, NULL, g_mode, s_mode, (sec) }
 // Physical order UNCHANGED (menu_idx absolute, persistence keys off key_id); .section groups the ring.
 static const MItem menu_items[] = {
@@ -177,6 +183,7 @@ static const MItem menu_items[] = {
   // surfaced a failed card a session earlier than the serial diagnostics did.
   { 0, MIT_INFO, "PPS",   0,0,0, NULL, NULL, NULL, SEC_DIAG  },   // "PPS LOCK" / "HOLD <s>" / "PPS ----"
   { 0, MIT_INFO, "STARS", 1,0,0, NULL, NULL, NULL, SEC_ASTRO },   // "STARS <n>": stars loaded from /STARS.BIN (0 = no file, or an invalid one)
+  { 0, MIT_ENUM, "STROBE", 0,STROBE_STATIONS-1,1, strobe_labels, g_strobe, s_strobe, SEC_DISP },   // the strobe on the small digits: runs while its editor is open, never persisted
 };
 static const char *const sect_name[NSEC] = { "CAL", "ASTRO", "DISP", "DIAG", "SYS" };
 #define MENU_N ((uint8_t)(sizeof(menu_items)/sizeof(menu_items[0])))
@@ -234,7 +241,7 @@ static SMALL_CODE void menu_render_item(void){
       int labcap = 10 - 1 - (int)strlen(st), ll = (int)strlen(m->label);
       if (ll > labcap) ll = labcap;
       snprintf(buf,sizeof buf,"%.*s %s", ll, m->label, st);
-    } else if (m->type==MIT_ACTION) {                                          // ACTION: just the label at L2 (the confirm lives at L3)
+    } else if (m->type==MIT_ACTION || menu_is_strobe(m)) {                     // ACTION: just the label at L2 (the confirm lives at L3); STROBE is no setting and has no value to show
       snprintf(buf,sizeof buf,"%.10s", m->label);
     } else {                                                                   // ENUM: keep the LABEL (you scroll by label), truncate the (long) value
       menu_fmt_val(m, v, val);
@@ -253,6 +260,21 @@ static SMALL_CODE void menu_render_item(void){
   }
 }
 
+// ---- the idle time, held off while the strobe's editor is open ----
+// 15 s is too short to watch a digit that moves once a second or slower. The idle time reads 0 until that
+// editor has been open for ten minutes; the ordinary rule, with its warning, then runs from there.
+#define STROBE_HOLD_MS 600000u
+static uint32_t menu_strobe_ms = 0;     // uwTick at which the strobe's editor was opened
+static SMALL_CODE uint32_t menu_idle_ms(void){
+  uint32_t now=uwTick, idle=now-menu_last_ms;
+  if (menu_layer==L3_EDIT && menu_is_strobe(&menu_items[menu_idx])){
+    uint32_t open=now-menu_strobe_ms;
+    if (open < STROBE_HOLD_MS) return 0;
+    if (idle > open-STROBE_HOLD_MS) idle=open-STROBE_HOLD_MS;
+  }
+  return idle;
+}
+
 // ---- L2 value editor (live-preview on the real digits) ----
 static SMALL_CODE void menu_enter_edit(void){
   const MItem *m=&menu_items[menu_idx];
@@ -264,6 +286,9 @@ static SMALL_CODE void menu_enter_edit(void){
   }
   if (m->key_id==KID_CUCKOO){                                    // the CUCKOO editor performs each choice as it is selected
     ck_menu_prev = 1; ck_preview((uint8_t)menu_orig);
+  }
+  if (menu_is_strobe(m)){                                        // the STROBE editor runs each station as it is selected
+    menu_strobe_ms = uwTick; strobe_start((uint32_t)menu_val);
   }
   menu_layer=L3_EDIT; menu_render_item();
 }
@@ -320,12 +345,13 @@ static SMALL_CODE void menu_cancel_edit(void){
   if (m->key_id==KID_MATRIX_FREQ) setDisplayFreq(matrix_freq_hz);  // §4: force the last rate to the date board (set-hook throttles)
   menu_colon_preview_end();                                        // §3.5: back to the context colon
   menu_cuckoo_preview_end();                                       // the abandoned editor's piece stops on the plain face
+  strobe_stop();                                                   // after the restore-write, which starts a station
   menu_layer=L2_ITEM; menu_render_item();
 }
 static SMALL_CODE void menu_commit_edit(void){
   const MItem *m=&menu_items[menu_idx];
   if (m->type==MIT_ACTION) { m->set(m, 1); }   // fire the one-shot action (e.g. factory reset) — nothing to persist
-  else if (menu_val != menu_orig) {
+  else if (menu_val != menu_orig && !menu_is_strobe(m)) {
     menu_record_key(m->key_id, menu_val);   // record for flash (value already applied live)
     if (m->key_id==KID_MATRIX_FREQ) setDisplayFreq(matrix_freq_hz);  // §4: authoritative final sync past the UART throttle
   } else {
@@ -336,6 +362,7 @@ static SMALL_CODE void menu_commit_edit(void){
   }
   menu_colon_preview_end();                                        // §3.5: back to the context colon
   menu_cuckoo_preview_end();                                       // the committed piece now waits for its hour
+  strobe_stop();
   menu_layer=L2_ITEM; menu_render_item();
 }
 
@@ -429,14 +456,14 @@ static void menu_dispatch(uint8_t e){
 // window where the SysTick ISR runs its own non-reentrant sendDate(0).
 SMALL_CODE void menu_poll(void){
   if (menu_repaint && decisec!=9){ menu_repaint=0; sendDate(1); }
-  if (menu_layer!=L0_CLOCK && (uint32_t)(uwTick-menu_last_ms) >= MENU_IDLE_MS) {
+  if (menu_layer!=L0_CLOCK && menu_idle_ms() >= MENU_IDLE_MS) {
     if (menu_layer==L3_EDIT) menu_cancel_edit();   // idle-out mid-edit == abandon: revert the live scrub + flush the final MATRIX rate to the date board, exactly like CANCEL (menu_to_L0 alone did neither)
     menu_to_L0();
   }
   // §7A display refinement (spec: mechanism A — time-board only, works on a stock date board):
   //  - EDITOR BLINK: a resting editor value blinks at 1 Hz (the digital-watch "you are setting
   //    this" idiom); it stays SOLID while actively scrubbing (any event in the last 600 ms) so the
-  //    number never flickers under your thumb. ACTION confirms stay steady.
+  //    number never flickers under your thumb. ACTION confirms and the strobe's rate stay steady.
   //  - IDLE WARNING: ~3 s before the 15 s idle-abandon strikes, the whole row flickers once
   //    (300 ms) — "act or lose the edit". Any button press resets the clock on both behaviours.
   // Chord stage labels always win (menu_chord suppresses both).
@@ -444,9 +471,10 @@ SMALL_CODE void menu_poll(void){
     static uint8_t menu_blanked = 0;
     uint8_t want = 0;
     if (menu_layer != L0_CLOCK && !menu_chord){
-      uint32_t since = (uint32_t)(uwTick - menu_last_ms);
+      uint32_t since = menu_idle_ms();
       if (since >= MENU_IDLE_MS - 3000u && since < MENU_IDLE_MS - 2700u) want = 1;   // the T-3 s flicker
       else if (menu_layer == L3_EDIT && menu_items[menu_idx].type != MIT_ACTION
+               && !menu_is_strobe(&menu_items[menu_idx])
                && since > 600u && (((since - 600u) / 500u) & 1u)) want = 1;          // resting blink (visible phase first)
     }
     if (want != menu_blanked){
