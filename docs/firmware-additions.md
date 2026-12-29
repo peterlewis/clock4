@@ -889,8 +889,8 @@ menu resumes where you left off.
 live preview, or step below zero for `AUTO` to return to the ambient sensor), `BALANCE` (the
 segment + colon brightness equalisers, both at their automatic curves), `COLON` and `ACOLON` (the
 civil and alternate-timebase colon animations: `SLOWFADE`, `HEARTBt`, `1PPS SAW`, `ALT SAW`,
-`TOGGLE`, `FULL`), `PAGE` (the paged-mode dwell, shown in seconds), `SIG FADE`, and the `STANDBY`
-mode row.
+`TOGGLE`, `FULL`), `PAGE` (the paged-mode dwell, shown in seconds), `SIG FADE`, the `STANDBY`
+mode row, and `STROBE` (the strobe on the small digits, below).
 
 **DIAG** — diagnostics: `TEMPCOMP` (arms the temperature-compensation learn + apply + persist trio — this is the
 enable; the read-out is `TC DATA`), `F HOLD` (`freq_hold`: hold the measured oscillator frequency when
@@ -926,6 +926,42 @@ Two rows are read-only live read-outs (they offer no EDIT):
   pulses stop, `PPS ----` if no pulse has ever been seen.
 - **ASTRO > STARS** — `STARS 93` reports how many catalogue entries loaded from `STARS.BIN`.
   `STARS 0` means no valid file — the transit mode shows `STAr ----` until one is provided.
+
+### The strobe
+
+DISP > STROBE lights the three small digits (tenths, hundredths and thousandths of a second) for one
+millisecond in every N and leaves them dark for the rest. Each flash shows the digits of that
+millisecond. When N matches the pace of a digit, that digit stands still. A little off, and it counts
+slowly up or down. The rest of the time row is not touched.
+
+EDIT starts it, always at `100.00`. Button 1 goes down this table and button 2 goes up. The date row
+shows the station, which is the rate in Hz:
+
+| Station | Flash every | What the eye gets |
+|---|---|---|
+| `100.10` | 9.990 ms | The ms digit counts down, one a second. |
+| `100.00` | 10.000 ms | The ms digit stands at 0. |
+| `99.90` | 10.010 ms | The ms digit counts up, one a second. |
+| `10.010` | 99.90 ms | Ten flashes a second. The last two digits stand, the ms digit counting down one a second. |
+| `10.000` | 100.00 ms | The last two digits stand at 00. |
+| `9.990` | 100.10 ms | As `10.010`, counting up. |
+| `1.0010` | 999 ms | One flash a second: .000, .999, .998. All three digits, each flash 1 ms earlier. |
+| `1.0000` | 1000 ms | One flash a second, always .000. |
+| `0.9990` | 1001 ms | One flash a second: .000, .001, .002. |
+
+The still stations, `100.00`, `10.000` and `1.0000`, read the crystal against GPS. The flashes are
+timed by the clock's own crystal, uncorrected, and the digits by GPS. If the ms digit leaves 0, the
+crystal has drifted against GPS since the station was chosen. A digit that climbs means a slow
+crystal, one that falls a fast one. At 5 parts per million the first step comes after about 100
+seconds and the next ones every 200.
+
+Read the still stations with `ms_align = on`. With it off, on a clock whose count runs one millisecond
+ahead in most seconds (see [ms_align](#ms_align)), they hop by one in some seconds. That is the count
+and not the crystal.
+
+The strobe is worked from the menu only and stores nothing. It runs while the editor is open: APPLY
+and CANCEL both just end it. The fifteen-second rule is held off for the first ten minutes after
+EDIT, so a strobe left alone ends by itself after ten minutes and fifteen seconds.
 
 ### Factory reset
 
