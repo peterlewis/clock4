@@ -1153,5 +1153,7 @@ static SMALL_CODE void factory_reset_step(void){
   tc_forget_pending = 1;
   tc_reset_pending  = 1;
   delayedReadConfigFile = 1;             // re-apply config.txt with no overrides -> back to factory
-  if (menu_layer != L0_CLOCK) menu_flash("DONE");   // a destructive action must not return to an identical screen
+  // A destructive action must not return to an identical screen. The strobe's row is left out: it does not blink, so
+  // nothing would take DONE off it again. strobe_station is below 0xFF only while that editor is open.
+  if (menu_layer != L0_CLOCK && strobe_station == 0xFF) menu_flash("DONE");
 }
