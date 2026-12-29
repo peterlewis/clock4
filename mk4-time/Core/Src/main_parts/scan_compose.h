@@ -199,9 +199,11 @@ void segbal_poll(void){
 
 // SysTick-side mirror refresh: re-copy the live master values through the exported bitmaps every
 // millisecond, so the mirrors can never go staler than the masters (see the bitmap block in scan.h).
-// Cost with D=16: 5 x 15 slot writes, ~10 us at 80 MHz — 1% of one SysTick period, only while
-// the D-cycle scan is up. Bitmaps and masters are each written whole (halfword stores), so the
-// worst race with the main-loop refill is one slot showing one frame of the other's value.
+// Cost with D=16: 5 x 15 slots of about 21 instructions with three stores, 26 to 30 cycles each, so
+// about 25 to 28 us at 80 MHz, under 3% of one SysTick period, only while the D-cycle scan is up.
+// The strobe adds three calls of __popcountsi2, about 1 us. Counted from the built code, not
+// measured on a clock. Bitmaps and masters are each written whole (halfword stores), so the worst
+// race with the main-loop refill is one slot showing one frame of the other's value.
 //
 // While the strobe is on, the PPS edge calls it too, and the small digits take their sweeps from the
 // strobe's table, by the segments that are in the master now: the bitmap the poll exported is that of

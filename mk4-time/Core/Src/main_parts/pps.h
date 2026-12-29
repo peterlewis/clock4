@@ -106,6 +106,13 @@ void PPS(void)
   STROBE_EDGE(2, cLut[0]);
   STROBE_EDGE(1, cLut[0]);
   loadNextTimestamp();
+  // Only while the strobe is on. It runs before calibrateRTC() below and holds that up by 25 to 28 us with 16
+  // sweeps (segbal_isr_refresh, in scan_compose.h). A calibration starts its 32 kHz counter at one edge and
+  // reads it at the edge 63 s later. With the refresh at both edges the delay cancels. A calibration that
+  // spans the start or the end of a strobe has it at one of them: about 0.9 of a cycle, so the result can be
+  // one count off, about 0.5 ppm. That reaches RTC->CALR, the calerr of $PMTXTS and one sample of the
+  // temperature learner. It is accepted: the next calibration without it replaces the value. The capture
+  // above, and the frequency hold and the Allan deviation that use it, are not touched.
   if (strobe_on) segbal_isr_refresh();   // no tick does it here, and a flash can begin or end at the edge
   millisec=0;
   centisec=0;
@@ -156,6 +163,8 @@ void PPS_Countdown(void)
   STROBE_EDGE(2, cLut[9]);
   STROBE_EDGE(1, cLut[9]);
   loadNextTimestamp();
+  // Before calibrateRTC() here too, at the same cost and with the same effect of one count on a calibration that
+  // spans the start or the end of a strobe: see PPS().
   if (strobe_on) segbal_isr_refresh();   // no tick does it here, and a flash can begin or end at the edge
   millisec=0;
   centisec=0;
